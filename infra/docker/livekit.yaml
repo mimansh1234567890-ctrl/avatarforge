@@ -1,0 +1,9 @@
+port: 7880
+rtc:
+  port_range_start: 50000
+  port_range_end: 50050
+  use_external_ip: false
+keys:
+  devkey: secret_devkey_must_be_at_least_32_chars_long
+logging:
+  level: info

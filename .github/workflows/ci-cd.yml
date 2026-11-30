@@ -1,0 +1,54 @@
+name: AvatarForge CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Install workspace packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./packages/contracts -e ./apps/api -e ./services/orchestrator -e ./services/compositor -e ./services/gpu-tts -e ./services/gpu-avatar -e ./services/gpu-dubbing -e ./services/gpu-streaming pytest pytest-asyncio httpx aiosqlite
+      - name: Run pytest suite
+        run: pytest packages/contracts/tests apps/api/tests services/orchestrator/tests services/compositor/tests services/gpu-tts/tests services/gpu-avatar/tests services/gpu-dubbing/tests services/gpu-streaming/tests -v
+
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Typecheck & build Next.js Studio
+        working-directory: apps/web
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm typecheck
+          pnpm build
+
+  infra-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose
+        run: docker compose -f infra/docker/docker-compose.yml config -q
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform format & init check
+        working-directory: infra/terraform
+        run: terraform init -backend=false && terraform validate
